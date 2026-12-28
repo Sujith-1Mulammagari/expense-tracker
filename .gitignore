@@ -1,0 +1,24 @@
+# Environment files & secrets
+.env
+.env.*
+!.env.example
+
+# Backend build output
+backend/target/
+*.jar
+*.war
+
+# Frontend dependencies & build output
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/
+
+# Logs & OS files
+*.log
+.DS_Store
+Thumbs.db
+
+# IDE files
+.idea/
+.vscode/
+*.iml
