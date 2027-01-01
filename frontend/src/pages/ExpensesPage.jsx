@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   createExpense,
   deleteExpense,
@@ -6,6 +6,7 @@ import {
   updateExpense,
 } from '../api/client.js';
 import Navbar from '../components/Navbar.jsx';
+import { formatINR } from '../utils/currency.js';
 
 const PRESET_CATEGORIES = [
   'Food',
@@ -26,15 +27,6 @@ function getTodayDateString() {
   return `${year}-${month}-${day}`;
 }
 
-function formatCurrency(amount) {
-  return new Intl.NumberFormat(undefined, {
-    style: 'currency',
-    currency: 'USD',
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  }).format(Number(amount || 0));
-}
-
 function emptyForm() {
   return {
     title: '',
@@ -52,10 +44,21 @@ export default function ExpensesPage() {
   const [statusMessage, setStatusMessage] = useState('');
 
   const [form, setForm] = useState(() => emptyForm());
+  const [formKey, setFormKey] = useState(0);
   const [editingId, setEditingId] = useState(null);
   const [saving, setSaving] = useState(false);
   const [pendingDeleteId, setPendingDeleteId] = useState(null);
   const [deletingId, setDeletingId] = useState(null);
+
+  const titleInputRef = useRef(null);
+  const focusTitleRef = useRef(false);
+
+  useEffect(() => {
+    if (focusTitleRef.current) {
+      focusTitleRef.current = false;
+      titleInputRef.current?.focus();
+    }
+  }, [formKey]);
 
   const loadExpenses = useCallback(async () => {
     setLoading(true);
@@ -130,16 +133,23 @@ export default function ExpensesPage() {
       category: expense.category,
       spentOn: expense.spentOn,
     });
-    const titleInput = document.getElementById('expense-title');
-    if (titleInput) {
-      titleInput.focus();
-      titleInput.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    }
+    focusTitleRef.current = true;
+    setFormKey((k) => k + 1);
+    requestAnimationFrame(() => {
+      titleInputRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    });
+  }
+
+  function resetForm({ focusTitle = false } = {}) {
+    setEditingId(null);
+    setForm(emptyForm());
+    focusTitleRef.current = focusTitle;
+    // Remount form inputs so browser :user-invalid / :user-valid state is cleared cleanly.
+    setFormKey((k) => k + 1);
   }
 
   function cancelEdit() {
-    setEditingId(null);
-    setForm(emptyForm());
+    resetForm({ focusTitle: true });
   }
 
   async function handleSubmit(event) {
@@ -166,13 +176,12 @@ export default function ExpensesPage() {
         setExpenses((prev) =>
           sortExpenses(prev.map((item) => (item.id === editingId ? updated : item)))
         );
-        setEditingId(null);
-        setForm(emptyForm());
+        resetForm({ focusTitle: true });
         setStatusMessage('Expense updated.');
       } else {
         const created = await createExpense(payload);
         setExpenses((prev) => sortExpenses([created, ...prev]));
-        setForm(emptyForm());
+        resetForm({ focusTitle: true });
         setStatusMessage('Expense added.');
       }
     } catch (err) {
@@ -236,10 +245,10 @@ export default function ExpensesPage() {
               {categoryFilter === 'ALL' ? 'Total spent' : `Total (${categoryFilter})`}
             </span>
             <strong className="stat-value" data-testid="total-amount">
-              {formatCurrency(filteredTotal)}
+              {formatINR(filteredTotal)}
             </strong>
             {categoryFilter !== 'ALL' && (
-              <span className="stat-sub">Overall: {formatCurrency(overallTotal)}</span>
+              <span className="stat-sub">Overall: {formatINR(overallTotal)}</span>
             )}
           </div>
 
@@ -295,10 +304,11 @@ export default function ExpensesPage() {
             )}
           </div>
 
-          <form className="expense-form" onSubmit={handleSubmit}>
+          <form key={formKey} className="expense-form" onSubmit={handleSubmit}>
             <div className="field">
               <label htmlFor="expense-title">Title</label>
               <input
+                ref={titleInputRef}
                 id="expense-title"
                 name="title"
                 type="text"
@@ -316,7 +326,7 @@ export default function ExpensesPage() {
             </div>
 
             <div className="field">
-              <label htmlFor="expense-amount">Amount</label>
+              <label htmlFor="expense-amount">Amount (₹)</label>
               <input
                 id="expense-amount"
                 name="amount"
@@ -329,7 +339,7 @@ export default function ExpensesPage() {
                 required
                 aria-invalid="false"
                 data-error="expense-amount-error"
-                placeholder="0.00"
+                placeholder="120.00"
               />
               <div id="expense-amount-error" className="error-msg">
                 <span role="img" aria-label="Error">!</span> Enter an amount greater than 0.
@@ -427,7 +437,7 @@ export default function ExpensesPage() {
                     <th scope="col">Title</th>
                     <th scope="col">Category</th>
                     <th scope="col">Date</th>
-                    <th scope="col" className="num-col">Amount</th>
+                    <th scope="col" className="num-col">Amount (₹)</th>
                     <th scope="col" className="actions-col">Actions</th>
                   </tr>
                 </thead>
@@ -443,7 +453,7 @@ export default function ExpensesPage() {
                       </td>
                       <td>{expense.spentOn}</td>
                       <td className="num-col amount-cell">
-                        {formatCurrency(expense.amount)}
+                        {formatINR(expense.amount)}
                       </td>
                       <td className="actions-col">
                         {pendingDeleteId === expense.id ? (

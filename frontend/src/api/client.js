@@ -28,11 +28,12 @@ export function clearAuth() {
 }
 
 export class ApiError extends Error {
-  constructor(message, status, fieldErrors = null) {
+  constructor(message, status, fieldErrors = null, code = null) {
     super(message);
     this.name = 'ApiError';
     this.status = status;
     this.fieldErrors = fieldErrors;
+    this.code = code;
   }
 }
 
@@ -80,7 +81,7 @@ export async function apiRequest(path, options = {}) {
 
   if (!response.ok) {
     const message = data?.message || `Request failed (${response.status}).`;
-    throw new ApiError(message, response.status, data?.fieldErrors || null);
+    throw new ApiError(message, response.status, data?.fieldErrors || null, data?.code || null);
   }
 
   return data;

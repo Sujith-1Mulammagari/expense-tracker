@@ -19,7 +19,7 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ApiErrorResponse> handleApiException(ApiException ex) {
         HttpStatus status = ex.getStatus();
         return ResponseEntity.status(status)
-            .body(new ApiErrorResponse(status.value(), status.getReasonPhrase(), ex.getMessage()));
+            .body(new ApiErrorResponse(status.value(), status.getReasonPhrase(), ex.getMessage(), ex.getCode()));
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)

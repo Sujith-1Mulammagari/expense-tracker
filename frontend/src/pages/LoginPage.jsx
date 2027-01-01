@@ -37,7 +37,7 @@ export default function LoginPage() {
     <main className="auth-shell">
       <section className="auth-card" aria-labelledby="login-heading">
         <div className="auth-header">
-          <div className="brand-mark brand-mark-lg" aria-hidden="true">$</div>
+          <div className="brand-mark brand-mark-lg" aria-hidden="true">₹</div>
           <h1 id="login-heading">Sign in</h1>
           <p className="subtitle">Track your personal expenses securely.</p>
         </div>

@@ -18,7 +18,10 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class AuthService {
 
-    static final String INVALID_CREDENTIALS_MESSAGE = "Invalid email or password.";
+    static final String USER_NOT_FOUND_CODE = "USER_NOT_FOUND";
+    static final String USER_NOT_FOUND_MESSAGE = "No user registered with this email.";
+    static final String WRONG_PASSWORD_CODE = "WRONG_PASSWORD";
+    static final String WRONG_PASSWORD_MESSAGE = "Incorrect password.";
 
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
@@ -63,12 +66,12 @@ public class AuthService {
 
         if (userOpt.isEmpty()) {
             passwordEncoder.matches(request.password(), dummyHash);
-            throw new ApiException(HttpStatus.UNAUTHORIZED, INVALID_CREDENTIALS_MESSAGE);
+            throw new ApiException(HttpStatus.UNAUTHORIZED, USER_NOT_FOUND_MESSAGE, USER_NOT_FOUND_CODE);
         }
 
         User user = userOpt.get();
         if (!passwordEncoder.matches(request.password(), user.getPasswordHash())) {
-            throw new ApiException(HttpStatus.UNAUTHORIZED, INVALID_CREDENTIALS_MESSAGE);
+            throw new ApiException(HttpStatus.UNAUTHORIZED, WRONG_PASSWORD_MESSAGE, WRONG_PASSWORD_CODE);
         }
 
         String token = jwtService.generateToken(user);

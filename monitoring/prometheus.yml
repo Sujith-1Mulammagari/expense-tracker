@@ -1,0 +1,15 @@
+global:
+  scrape_interval: 30s
+  evaluation_interval: 30s
+
+scrape_configs:
+  # Self-monitoring for Prometheus
+  - job_name: "prometheus"
+    static_configs:
+      - targets: ["localhost:9090"]
+
+  # Backend health/readiness check target (add Micrometer Prometheus registry to scrape /actuator/prometheus)
+  - job_name: "expense-tracker-backend"
+    metrics_path: "/actuator/health"
+    static_configs:
+      - targets: ["backend:8080"]

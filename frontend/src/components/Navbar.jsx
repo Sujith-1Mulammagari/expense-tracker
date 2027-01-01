@@ -14,7 +14,7 @@ export default function Navbar() {
     <header className="navbar">
       <div className="navbar-inner">
         <div className="brand">
-          <span className="brand-mark" aria-hidden="true">$</span>
+          <span className="brand-mark" aria-hidden="true">₹</span>
           <span className="brand-name">Expense Tracker</span>
         </div>
         <div className="navbar-actions">

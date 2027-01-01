@@ -155,6 +155,8 @@ export function initFormValidation() {
   document.addEventListener(
     'reset',
     (e) => {
+      clearTimeout(announceTimer);
+      announcer.textContent = '';
       const form = e.target;
       setTimeout(() => {
         if (!form.elements) return;

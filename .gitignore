@@ -1,7 +1,10 @@
-# Environment files & secrets
+# Environment files, keys & secrets
 .env
 .env.*
 !.env.example
+*.pem
+.last_good_tag
+.current_tag
 
 # Backend build output
 backend/target/

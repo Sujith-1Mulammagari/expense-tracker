@@ -194,35 +194,28 @@ class ExpenseTrackerIntegrationTest {
     }
 
     @Test
-    void wrongPasswordAndWrongEmailReturn401WithSameMessage() throws Exception {
+    void wrongPasswordAndUnknownEmailReturn401WithDistinctCodesAndMessages() throws Exception {
         registerAndGetToken("user@example.com", "correctPassword123");
 
-        MvcResult wrongPasswordResult = mockMvc.perform(post("/api/auth/login")
+        mockMvc.perform(post("/api/auth/login")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(Map.of(
                     "email", "user@example.com",
                     "password", "wrongPassword123"
                 ))))
             .andExpect(status().isUnauthorized())
-            .andReturn();
+            .andExpect(jsonPath("$.code").value("WRONG_PASSWORD"))
+            .andExpect(jsonPath("$.message").value("Incorrect password."));
 
-        MvcResult wrongEmailResult = mockMvc.perform(post("/api/auth/login")
+        mockMvc.perform(post("/api/auth/login")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(Map.of(
                     "email", "nobody@example.com",
                     "password", "wrongPassword123"
                 ))))
             .andExpect(status().isUnauthorized())
-            .andReturn();
-
-        String wrongPasswordMessage = objectMapper
-            .readTree(wrongPasswordResult.getResponse().getContentAsString())
-            .get("message").asText();
-        String wrongEmailMessage = objectMapper
-            .readTree(wrongEmailResult.getResponse().getContentAsString())
-            .get("message").asText();
-
-        assertThat(wrongPasswordMessage).isNotBlank().isEqualTo(wrongEmailMessage);
+            .andExpect(jsonPath("$.code").value("USER_NOT_FOUND"))
+            .andExpect(jsonPath("$.message").value("No user registered with this email."));
     }
 
     @Test

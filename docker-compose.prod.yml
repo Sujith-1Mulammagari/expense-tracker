@@ -1,0 +1,36 @@
+services:
+  backend:
+    image: expense-backend:${TAG:-latest}
+    restart: unless-stopped
+    env_file:
+      - path: /opt/expense-tracker/.env
+        # Verified explicitly in Jenkinsfile before deploying; kept optional here
+        # so `docker compose -f docker-compose.prod.yml config` validates anywhere.
+        required: false
+    environment:
+      PORT: "8080"
+      # Cap JVM heap for a 1 GB t3.micro server (safe to raise later on t3.medium)
+      JAVA_TOOL_OPTIONS: "-Xmx256m"
+      JWT_EXPIRATION_MINUTES: ${JWT_EXPIRATION_MINUTES:-60}
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost}
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8080/actuator/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 40s
+
+  frontend:
+    image: expense-frontend:${TAG:-latest}
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "80:80"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1/"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 10s

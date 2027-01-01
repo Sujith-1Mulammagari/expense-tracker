@@ -42,7 +42,7 @@ export default function RegisterPage() {
     <main className="auth-shell">
       <section className="auth-card" aria-labelledby="register-heading">
         <div className="auth-header">
-          <div className="brand-mark brand-mark-lg" aria-hidden="true">$</div>
+          <div className="brand-mark brand-mark-lg" aria-hidden="true">₹</div>
           <h1 id="register-heading">Create account</h1>
           <p className="subtitle">Start logging and filtering your expenses.</p>
         </div>

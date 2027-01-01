@@ -1,0 +1,36 @@
+# Optional monitoring stack.
+# Start ONLY after resizing the server to more memory (for example t3.medium, 4 GB RAM):
+#   docker compose -p expense-tracker -f docker-compose.prod.yml -f docker-compose.monitoring.yml up -d
+
+services:
+  prometheus:
+    image: prom/prometheus:v2.55.1
+    restart: unless-stopped
+    command:
+      - "--config.file=/etc/prometheus/prometheus.yml"
+      - "--storage.tsdb.retention.time=7d"
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus_data:/prometheus
+    # Bound to localhost only; Grafana queries it over the internal Docker network.
+    ports:
+      - "127.0.0.1:9090:9090"
+
+  grafana:
+    image: grafana/grafana:11.4.0
+    restart: unless-stopped
+    depends_on:
+      - prometheus
+    environment:
+      # Override GRAFANA_ADMIN_PASSWORD in your environment before starting.
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-change-me-in-env}
+    volumes:
+      - grafana_data:/var/lib/grafana
+    # Port 3000 should be restricted to your own IP in the EC2 Security Group.
+    ports:
+      - "3000:3000"
+
+volumes:
+  prometheus_data:
+  grafana_data:

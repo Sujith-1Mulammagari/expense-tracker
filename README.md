@@ -1,13 +1,13 @@
 # Expense Tracker
 
-Full-stack expense tracker with JWT authentication, per-user data isolation, a Spring Boot 3.5 backend (Java 21 target, compatible with JDK 25), a React + Vite frontend, and Docker Compose deployment behind nginx.
+Full-stack expense tracker with JWT authentication, Indian Rupee (₹) formatting, per-user data isolation, a Spring Boot 3.5 backend (Java 21 target, compatible with JDK 25), a React + Vite frontend, local Docker Compose, and AWS EC2/RDS + Jenkins deployment files.
 
 ## Stack
 
 - **Backend (`backend/`)**: Java 21 (`maven.compiler.release=21`), Spring Boot 3.5.16, Maven, Spring Security, Spring Data JPA, PostgreSQL, jjwt `0.13.0`, Spring Boot Actuator
-- **Frontend (`frontend/`)**: React 19, Vite, React Router (plain JavaScript)
-- **Database**: PostgreSQL 16 (H2 in-memory for integration tests)
-- **Deployment**: Docker Compose (`postgres`, `backend`, `frontend` served by nginx with `/api/` reverse proxy)
+- **Frontend (`frontend/`)**: React 19, Vite, React Router (plain JavaScript), `en-IN` INR currency formatting
+- **Database**: PostgreSQL 16 (local Docker container for dev, AWS RDS PostgreSQL 16 for prod, H2 in-memory for integration tests)
+- **CI/CD & Prod**: Jenkinsfile (tests in Docker, image builds tagged by short SHA, health check, automatic rollback), nginx reverse proxy, optional Prometheus + Grafana stack
 
 ## Environment Variables
 
@@ -17,24 +17,24 @@ Copy `.env.example` to `.env` before running in production and replace the secre
 Copy-Item .env.example .env
 ```
 
-All variables are listed in `.env.example`. `.env` is excluded by `.gitignore`.
+All local variables are listed in `.env.example`. Production server variables are listed in `deploy/env.server.example`. `.gitignore` excludes `.env` and `*.pem`.
 
 | Variable | Description |
 | --- | --- |
-| `POSTGRES_DB` | Database name for the Postgres container |
-| `POSTGRES_USER` | Database user for the Postgres container |
-| `POSTGRES_PASSWORD` | Database password for the Postgres container |
+| `POSTGRES_DB` | Database name for the local Postgres container |
+| `POSTGRES_USER` | Database user for the local Postgres container |
+| `POSTGRES_PASSWORD` | Database password for the local Postgres container |
 | `POSTGRES_PORT` | Host port mapped to Postgres (`5432`) |
-| `DB_URL` | JDBC URL used by Spring Boot |
+| `DB_URL` | JDBC URL used by Spring Boot (use `?sslmode=require` for AWS RDS) |
 | `DB_USER` | JDBC username used by Spring Boot |
 | `DB_PASSWORD` | JDBC password used by Spring Boot |
-| `JWT_SECRET` | HS256 signing secret (minimum 32 bytes/characters) |
+| `JWT_SECRET` | HS256 signing secret (minimum 32 bytes/characters; generate with `openssl rand -base64 48`) |
 | `JWT_EXPIRATION_MINUTES` | JWT lifetime in minutes (`60`) |
-| `CORS_ALLOWED_ORIGINS` | Allowed origins for direct local dev calls (`http://localhost:5173`) |
+| `CORS_ALLOWED_ORIGINS` | Allowed origins for direct dev calls (`http://localhost:5173`) |
 | `BACKEND_PORT` | Host port mapped to backend (`8080`) |
 | `FRONTEND_PORT` | Host port mapped to frontend nginx (`3000`) |
 
-## Run with Docker Compose
+## Run Locally with Docker Compose
 
 ```powershell
 docker compose up --build -d
@@ -54,13 +54,21 @@ docker compose down
 docker compose down -v
 ```
 
-## Run Tests
+## Run Tests & Build
 
-Backend integration tests use an in-memory H2 database and verify user isolation, 401 on missing/fake/expired tokens, 401 with identical messages for wrong email and wrong password, BCrypt hashing, JWT claims/expiry, validation, and public `/actuator/health`:
+Backend integration tests use an in-memory H2 database and verify user isolation, 401 on missing/fake/expired tokens, 401 with distinct `USER_NOT_FOUND` and `WRONG_PASSWORD` codes/messages on login, BCrypt hashing, JWT claims/expiry, validation, and public `/actuator/health`:
 
 ```powershell
 cd backend
 mvn test
+```
+
+Frontend production build:
+
+```powershell
+cd frontend
+npm install
+npm run build
 ```
 
 ## Run Locally (Without Full Docker Stack)
@@ -88,12 +96,28 @@ npm run dev
 
 Open http://localhost:5173.
 
+## AWS Deployment Files
+
+See the beginner step-by-step guide in [docs/AWS-SETUP.md](docs/AWS-SETUP.md).
+
+| File | Purpose |
+| --- | --- |
+| `docker-compose.prod.yml` | Production Compose stack (`backend` with `-Xmx256m` + `frontend` on port 80, no Postgres container, reads `/opt/expense-tracker/.env`) |
+| `docker-compose.monitoring.yml` | Optional Prometheus + Grafana stack (start only after resizing above 1 GB RAM) |
+| `monitoring/prometheus.yml` | Prometheus scrape config |
+| `Jenkinsfile` | Declarative CI/CD pipeline (tests in Maven container, build, deploy on `main`, 90s health check, rollback, cleanup keeping last 3 tags) |
+| `deploy/setup-server.sh` | Idempotent EC2 setup (4 GB swap, Docker + Compose v2 with Ubuntu repo fallback, Java 21, Jenkins 384m heap / 1 executor, `psql`) |
+| `deploy/rollback.sh` | Redeploys the previous good image tag from `/opt/expense-tracker/.last_good_tag` |
+| `deploy/env.server.example` | Template for `/opt/expense-tracker/.env` on the server |
+| `docs/AWS-SETUP.md` | Full beginner guide for EC2 + RDS + Jenkins + GitHub webhook |
+| `.gitattributes` | Enforces LF line endings (`* text=auto eol=lf`) for shell scripts |
+
 ## API Summary
 
 | Method | Path | Auth | Description |
 | --- | --- | --- | --- |
 | `POST` | `/api/auth/register` | Public | Register with `email` and `password` (min 8 chars, stored as BCrypt hash) |
-| `POST` | `/api/auth/login` | Public | Authenticate and receive JWT (`sub` = user id, 60-minute expiry) |
+| `POST` | `/api/auth/login` | Public | Authenticate and receive JWT (`sub` = user id, 60-minute expiry). Unknown email returns `401` (`USER_NOT_FOUND`); wrong password returns `401` (`WRONG_PASSWORD`). |
 | `GET` | `/actuator/health` | Public | Service health check |
 | `GET` | `/api/expenses` | Bearer JWT | List the authenticated user's expenses (optional `?category=...`) |
 | `GET` | `/api/expenses/{id}` | Bearer JWT | Get one expense owned by the user (`404` otherwise) |
