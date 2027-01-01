@@ -102,10 +102,11 @@ See the beginner step-by-step guide in [docs/AWS-SETUP.md](docs/AWS-SETUP.md).
 
 | File | Purpose |
 | --- | --- |
-| `docker-compose.prod.yml` | Production Compose stack (`backend` with `-Xmx256m` + `frontend` on port 80, no Postgres container, reads `/opt/expense-tracker/.env`) |
+| `docker-compose.prod.yml` | Production Compose stack (`backend` with `-Xmx256m`, internal `frontend`, and public `caddy:2-alpine` on ports 80/443 with TLS volumes, no Postgres container, reads `/opt/expense-tracker/.env`) |
+| `Caddyfile` | Caddy reverse proxy config for automatic HTTPS on `our-expense-tracker.duckdns.org` → `frontend:80` |
 | `docker-compose.monitoring.yml` | Optional Prometheus + Grafana stack (start only after resizing above 1 GB RAM) |
 | `monitoring/prometheus.yml` | Prometheus scrape config |
-| `Jenkinsfile` | Declarative CI/CD pipeline (tests in Maven container, build, deploy on `main`, 90s health check, rollback, cleanup keeping last 3 tags) |
+| `Jenkinsfile` | Declarative CI/CD pipeline (tests in Maven container, build, deploy on `main`, 90s backend container health check, rollback, cleanup keeping last 3 tags) |
 | `deploy/setup-server.sh` | Idempotent EC2 setup (4 GB swap, Docker + Compose v2 with Ubuntu repo fallback, Java 21, Jenkins 384m heap / 1 executor, `psql`) |
 | `deploy/rollback.sh` | Redeploys the previous good image tag from `/opt/expense-tracker/.last_good_tag` |
 | `deploy/env.server.example` | Template for `/opt/expense-tracker/.env` on the server |

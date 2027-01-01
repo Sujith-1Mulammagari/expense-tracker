@@ -1,6 +1,13 @@
 # AWS Setup Guide (Beginner-Friendly)
 
-This guide covers everything you do **by hand** after your EC2 server (`ubuntu`, Ubuntu 26.04 LTS / 24.04 LTS, `t3.micro`, Elastic IP) and AWS RDS PostgreSQL 16 database (`expense-db`, database `expensedb`, user `expense_admin`) already exist in **ap-south-1 (Mumbai)**.
+This guide covers everything you do **by hand** after your EC2 server (`ubuntu`, Ubuntu 26.04 LTS / 24.04 LTS, `t3.micro`, Elastic IP) and AWS RDS PostgreSQL 16 database (`expense-db`, database `expensedb`, user `expense_admin`) already exist in **ap-south-1 (Mumbai)**, with DuckDNS domain **`our-expense-tracker.duckdns.org`** pointing to your Elastic IP.
+
+Make sure your EC2 Security Group allows these inbound TCP ports:
+- **80** (`0.0.0.0/0`) — HTTP (used by Caddy for automatic Let's Encrypt certificates and redirecting HTTP → HTTPS)
+- **443** (`0.0.0.0/0`) — HTTPS (public app traffic handled by Caddy)
+- **22** (your IP only) — SSH
+- **8080** (your IP and GitHub webhook IPs only) — Jenkins
+- **3000** (your IP only) — Grafana (only when monitoring is enabled)
 
 Every command block is labeled:
 - **RUN ON: my laptop (PowerShell)**
@@ -110,7 +117,7 @@ Fill in these values:
 - `DB_PASSWORD=<YOUR-RDS-PASSWORD>`
 - `JWT_SECRET=<OUTPUT-FROM-openssl-rand-base64-48>`
 - `JWT_EXPIRATION_MINUTES=60`
-- `CORS_ALLOWED_ORIGINS=http://<ELASTIC-IP>`
+- `CORS_ALLOWED_ORIGINS=https://our-expense-tracker.duckdns.org`
 
 Save in `nano` with `Ctrl+O`, `Enter`, then exit with `Ctrl+X`.
 
@@ -145,17 +152,19 @@ TAG="${TAG}" docker compose -p expense-tracker -f docker-compose.prod.yml up -d
 
 > On a 1 GB `t3.micro`, the first Docker build can take several minutes because Maven downloads dependencies. Thanks to the 4 GB swap file, it will finish even if it feels slow.
 
-Wait ~40 seconds, then check health and running containers:
+Wait ~40 seconds, then check health (run inside the backend container because only Caddy exposes ports 80 and 443) and running containers:
 
 **RUN ON: the server (after ssh)**
 ```bash
 docker compose -p expense-tracker -f docker-compose.prod.yml ps
-curl -fsS http://localhost/actuator/health
+docker compose -p expense-tracker -f docker-compose.prod.yml exec -T backend curl -fsS http://localhost:8080/actuator/health
 ```
 
 Expected health output: `{"status":"UP"}`.
 
-Now open your browser at `http://<ELASTIC-IP>`, register a user, and add an expense (amounts should display in `₹`).
+Now open your browser at `https://our-expense-tracker.duckdns.org`, register a user, and add an expense (amounts should display in `₹`). Caddy automatically obtains and renews the TLS certificate and persists it in the `caddy_data` and `caddy_config` Docker volumes.
+
+> **Before opening HTTPS:** Ensure your EC2 Security Group has inbound **TCP port 443** open to `0.0.0.0/0` (along with **TCP port 80** for the Let's Encrypt challenge and HTTP → HTTPS redirect), and confirm `our-expense-tracker.duckdns.org` resolves to `<ELASTIC-IP>`.
 
 ---
 
@@ -221,7 +230,7 @@ git commit --allow-empty -m "Test Jenkins webhook auto-deploy"
 git push origin main
 ```
 
-Watch **Jenkins → `expense-tracker` → Builds**: a new build should start automatically within ~10–30 seconds and finish green. Check `http://<ELASTIC-IP>/actuator/health` afterwards.
+Watch **Jenkins → `expense-tracker` → Builds**: a new build should start automatically within ~10–30 seconds and finish green. Check `https://our-expense-tracker.duckdns.org/actuator/health` afterwards.
 
 ---
 
@@ -268,6 +277,14 @@ sudo usermod -aG docker jenkins
 sudo systemctl restart jenkins
 id jenkins
 ```
+
+### HTTPS certificate or `https://our-expense-tracker.duckdns.org` fails to load
+- Confirm EC2 Security Group allows **both TCP 80 and TCP 443** from `0.0.0.0/0`.
+- Confirm `our-expense-tracker.duckdns.org` points to your current `<ELASTIC-IP>` in DuckDNS.
+- Check Caddy logs:
+  ```bash
+  docker compose -p expense-tracker -f docker-compose.prod.yml logs --tail=100 caddy
+  ```
 
 ### Health check fails during deploy (pipeline rolls back)
 Inspect backend logs to see why the container did not report `{"status":"UP"}`:

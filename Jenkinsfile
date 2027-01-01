@@ -117,7 +117,7 @@ pipeline {
                             set -euo pipefail
                             # Retry for up to 90 seconds (18 attempts x 5 seconds).
                             for i in $(seq 1 18); do
-                                BODY="$(curl -fsS --max-time 5 http://localhost/actuator/health || true)"
+                                BODY="$(docker compose -p "${COMPOSE_PROJ}" -f "${COMPOSE_FILE}" exec -T backend curl -fsS http://localhost:8080/actuator/health || true)"
                                 if echo "${BODY}" | grep -q '"status"[[:space:]]*:[[:space:]]*"UP"'; then
                                     echo "Health check PASSED on attempt ${i}: ${BODY}"
                                     exit 0
@@ -304,7 +304,7 @@ pipeline {
 //                             set -euo pipefail
 //                             # Retry for up to 90 seconds (18 attempts x 5 seconds).
 //                             for i in $(seq 1 18); do
-//                                 BODY="$(curl -fsS --max-time 5 http://localhost/actuator/health || true)"
+//                                 BODY="$(docker compose -p "${COMPOSE_PROJ}" -f "${COMPOSE_FILE}" exec -T backend curl -fsS http://localhost:8080/actuator/health || true)"
 //                                 if echo "${BODY}" | grep -q '"status"[[:space:]]*:[[:space:]]*"UP"'; then
 //                                     echo "Health check PASSED on attempt ${i}: ${BODY}"
 //                                     exit 0

@@ -43,7 +43,7 @@ echo "${PREV_TAG}" > "${CURRENT_TAG_FILE}"
 
 # Wait briefly to confirm the rolled-back deployment comes back healthy.
 for i in $(seq 1 12); do
-    BODY="$(curl -fsS --max-time 5 http://localhost/actuator/health || true)"
+    BODY="$(docker compose -p "${COMPOSE_PROJ}" -f "${COMPOSE_FILE}" exec -T backend curl -fsS http://localhost:8080/actuator/health || true)"
     if echo "${BODY}" | grep -q '"status"[[:space:]]*:[[:space:]]*"UP"'; then
         echo "==> Rollback healthy on attempt ${i}: ${BODY}"
         exit 0
